@@ -130,9 +130,9 @@ async def get_user_achievements(user_id: int) -> list[Achievement]:
     user = await get_user(user_id)
     return [
         Achievement("50_wins", progress=user.games_won),
+        Achievement("cheater", progress=user.has_cheated),
         Achievement("expert", progress=await get_unique_user_card_count(user_id)),
         Achievement("respectful", progress=user.respects_paid > 0),
-        Achievement("cheater", progress=user.has_cheated),
         Achievement("victory_royale", progress=user.largest_player_count_won),
         Achievement("safe", progress=user.has_won_classic_without_defuse),
         Achievement("hoarder", progress=user.most_cards_won_classic),
