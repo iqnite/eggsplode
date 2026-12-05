@@ -265,6 +265,7 @@
     "players": "## Players",
     "players_command_list_item": "{}. {} <@{}> ({} cards)",
     "players_list_item": "- <@{}>",
+    "players_list_item_with_emoji": "- <@{}> {emoji}",
     "predicted": "🔮 <@{}> looked at the next 3 cards on the deck!",
     "profile_achievements": "### Achievements ({}/{})",
     "profile_achievements_button": "View all",

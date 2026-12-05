@@ -61,6 +61,7 @@ class StartGameView(BaseView):
         self.game.config["recipe_id"] = "classic"
         self.game.config["recipe"] = default_recipes["classic"]
         self.recipes = default_recipes
+        self.player_emojis: dict[int, str] = {}
 
         self.header = discord.ui.Section()
         self.title = discord.ui.TextDisplay(format_message("start"))
@@ -151,7 +152,7 @@ class StartGameView(BaseView):
             )
             return
         self.game.config["players"].append(interaction.user.id)
-        self.players_display.content = self.game.player_list
+        await self.load_player_list()
         await interaction.edit(view=self)
 
     async def remove_player(self, user_id: int):
@@ -159,7 +160,7 @@ class StartGameView(BaseView):
             return
         need_to_reload = self.game.config["players"].index(user_id) == 0
         self.game.config["players"].remove(user_id)
-        self.players_display.content = self.game.player_list
+        await self.load_player_list()
         if not self.game.config["players"]:
             self.title.content = format_message("game_cancelled")
             await self.game.events.game_end()
@@ -208,6 +209,29 @@ class StartGameView(BaseView):
         await interaction.respond(view=HelpView(), ephemeral=True)
 
     async def load_data(self):
+        await self.load_player_list()
+        await self.load_recipes()
+
+    async def load_player_list(self):
+        for player_id in self.game.config["players"]:
+            if player_id not in self.player_emojis:
+                player_achievements = await database.get_user_achievements(player_id)
+                for achievement in player_achievements:
+                    if achievement.is_unlocked:
+                        self.player_emojis[player_id] = achievement.emoji
+                        break
+                else:
+                    self.player_emojis[player_id] = "🐣"
+        self.players_display.content = "\n".join(
+            format_message(
+                "players_list_item_with_emoji",
+                player_id,
+                emoji=self.player_emojis.get(player_id, "🐣"),
+            )
+            for player_id in self.game.config["players"]
+        )
+
+    async def load_recipes(self):
         user_recipes = await database.get_user_recipes(self.game.config["players"][0])
         for i in range(4):
             recipe_id = f"custom_{self.game.config['players'][0]}_{i}"
@@ -580,7 +604,7 @@ class InfoView(discord.ui.DesignerView):
                 format_message(
                     "status_installs",
                     users=await database.get_len_users(),
-                    servers=application_info.approximate_guild_count
+                    servers=application_info.approximate_guild_count,
                 )
             ),
             accessory=discord.ui.Button(
