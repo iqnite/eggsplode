@@ -2,7 +2,7 @@
 Contains the views for the Eggsplode game UI.
 """
 
-from .info import HelpView, InfoView
+from .help import HelpView, InfoView
 from .base import BaseView, BaseGameView, TextView
 from .nope import NopeView
 from .paginator import PaginatedView

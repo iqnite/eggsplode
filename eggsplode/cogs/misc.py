@@ -6,9 +6,8 @@ import discord
 
 from eggsplode.commands import EggsplodeApp
 from eggsplode.strings import format_message
-from eggsplode.ui.info import HelpView
-from eggsplode.ui.info import InfoView
 from eggsplode.ui.base import TextView
+from eggsplode.ui.help import HelpView, InfoView
 
 
 class Misc(discord.Cog):

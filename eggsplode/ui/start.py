@@ -20,7 +20,7 @@ from eggsplode.strings import (
     test_guild_id,
 )
 from eggsplode.ui.base import BaseView, TextView
-from eggsplode.ui.info import HelpView
+from eggsplode.ui.help import HelpView
 
 if TYPE_CHECKING:
     from eggsplode.core import Game
