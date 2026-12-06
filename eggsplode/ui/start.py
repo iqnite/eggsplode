@@ -3,19 +3,15 @@ Contains the StartGameView class which handles the start game view in the Discor
 """
 
 import asyncio
-import datetime
 import json
 import logging
-import time
 from typing import TYPE_CHECKING
 
 import discord
-import psutil
 
 from eggsplode import database
 from eggsplode.strings import (
     achievement_unlocked_message,
-    app_info,
     app_messages,
     default_recipes,
     format_message,
@@ -24,9 +20,9 @@ from eggsplode.strings import (
     test_guild_id,
 )
 from eggsplode.ui.base import BaseView, TextView
+from eggsplode.ui.help import HelpView
 
 if TYPE_CHECKING:
-    from eggsplode.commands import EggsplodeApp
     from eggsplode.core import Game
 
 logger = logging.getLogger(__name__)
@@ -63,44 +59,25 @@ class StartGameView(BaseView):
         self.recipes = default_recipes
         self.player_emojis: dict[int, str] = {}
 
-        self.header = discord.ui.Section()
-        self.title = discord.ui.TextDisplay(format_message("start"))
-        self.header.add_item(self.title)
+        self.players_display = discord.ui.TextDisplay(self.game.player_list)
         self.start_game_button = discord.ui.Button(
             label=format_message("start_button"),
             style=discord.ButtonStyle.green,
             emoji="🚀",
         )
         self.start_game_button.callback = self.start_game
-        self.header.accessory = self.start_game_button
-        self.add_item(self.header)
-
-        self.players_container = discord.ui.Container()
         self.join_game_button = discord.ui.Button(
             label=format_message("join_button"),
             style=discord.ButtonStyle.blurple,
             emoji="👋",
         )
         self.join_game_button.callback = self.join_game
-        self.players_container.add_section(
-            discord.ui.TextDisplay(format_message("players")),
-            accessory=self.join_game_button,
-        )
-        self.players_display = discord.ui.TextDisplay(self.game.player_list)
-        self.players_container.add_item(self.players_display)
-        self.add_item(self.players_container)
-
         self.help_button = discord.ui.Button(
             label=format_message("help_button"),
             style=discord.ButtonStyle.secondary,
             emoji="❓",
         )
         self.help_button.callback = self.help
-        self.settings_container = discord.ui.Container()
-        self.settings_container.add_section(
-            discord.ui.TextDisplay(format_message("settings")),
-            accessory=self.help_button,
-        )
         self.recipe_select = discord.ui.Select(
             options=[],
             placeholder=format_message("recipe_custom_placeholder"),
@@ -114,32 +91,37 @@ class StartGameView(BaseView):
             emoji="✏️",
         )
         self.edit_recipe_button.callback = self.edit_recipe
-        self.settings_container.add_section(
-            discord.ui.TextDisplay(format_message("recipe")),
-            discord.ui.TextDisplay(format_message("recipe_description")),
-            accessory=self.edit_recipe_button,
-        )
-        self.recipe_action_row = discord.ui.ActionRow(self.recipe_select)
-        self.settings_container.add_item(self.recipe_action_row)
-        self.settings_container.add_separator()
         self.advanced_settings_button = discord.ui.Button(
-            label=format_message("view_button"),
-            style=discord.ButtonStyle.secondary,
-            emoji="⚙️",
+            style=discord.ButtonStyle.secondary, emoji="⚙️"
         )
         self.advanced_settings_button.callback = self.advanced_settings
-        self.settings_container.add_section(
-            discord.ui.TextDisplay(format_message("advanced_settings")),
-            discord.ui.TextDisplay(format_message("advanced_settings_description")),
-            accessory=self.advanced_settings_button,
+
+        self.main_container = discord.ui.Container(
+            discord.ui.Section(
+                discord.ui.TextDisplay(format_message("players")),
+                self.players_display,
+                accessory=self.join_game_button,
+            ),
+            discord.ui.Separator(),
+            discord.ui.Section(
+                discord.ui.TextDisplay(format_message("recipe")),
+                discord.ui.TextDisplay(format_message("recipe_description")),
+                accessory=self.edit_recipe_button,
+            ),
+            discord.ui.ActionRow(self.recipe_select),
         )
-        self.add_item(self.settings_container)
+        self.bottom_row = discord.ui.ActionRow(
+            self.start_game_button, self.help_button, self.advanced_settings_button
+        )
+
+        self.add_item(self.main_container)
+        self.add_item(self.bottom_row)
 
     async def on_timeout(self):
         if not self.is_ignoring_interactions:
             self.ignore_interactions()
             await self.game.events.game_end()
-            self.title.content = format_message("game_timeout")
+            self.add_item(discord.ui.TextDisplay(format_message("game_timeout")))
             await super().on_timeout()
 
     async def join_game(self, interaction: discord.Interaction):
@@ -162,7 +144,7 @@ class StartGameView(BaseView):
         self.game.config["players"].remove(user_id)
         await self.load_player_list()
         if not self.game.config["players"]:
-            self.title.content = format_message("game_cancelled")
+            self.add_item(discord.ui.TextDisplay(format_message("game_cancelled")))
             await self.game.events.game_end()
             need_to_reload = False
         if need_to_reload:
@@ -174,10 +156,8 @@ class StartGameView(BaseView):
     def terminate_view(self):
         if not self.is_ignoring_interactions:
             self.ignore_interactions()
-            self.remove_item(self.players_container)
-            self.remove_item(self.settings_container)
-            self.remove_item(self.join_game_button)
-            self.header.accessory = discord.ui.Button(emoji="🚫", disabled=True)
+            self.remove_item(self.main_container)
+            self.remove_item(self.bottom_row)
 
     async def start_game(self, interaction: discord.Interaction):
         if not await check_permissions(self.game, interaction):
@@ -460,14 +440,6 @@ class SettingsModal(discord.ui.DesignerModal):
     def clear_items(self) -> None: ...
 
 
-class HelpView(discord.ui.DesignerView):
-    def __init__(self):
-        super().__init__(timeout=None)
-        self.help_text = discord.ui.TextDisplay(format_message("help0"))
-        self.button_row = InfoLinkRow()
-        self.add_item(self.help_text).add_item(self.button_row)
-
-
 class LeaveGameView(BaseView):
     def __init__(self, parent_view: StartGameView, user_id: int):
         super().__init__(timeout=None)
@@ -519,103 +491,3 @@ class EndGameView(BaseView):
             await self.game.events.game_end()
         self.ignore_interactions()
         await interaction.respond(view=TextView("game_ended"))
-
-
-class InfoLinkRow(discord.ui.ActionRow):
-    def __init__(self):
-        super().__init__()  # pylint: disable=no-value-for-parameter
-        self.add_item(
-            discord.ui.Button(
-                label=format_message("link_online_help_label"),
-                url=format_message("link_online_help_url"),
-                emoji="❓",
-            )
-        ).add_item(
-            discord.ui.Button(
-                label=format_message("link_official_server_label"),
-                url=format_message("link_official_server_url"),
-                emoji=replace_emojis("💬"),
-            )
-        ).add_item(
-            discord.ui.Button(
-                label=format_message("link_website_label"),
-                url=format_message("link_website_url"),
-                emoji=replace_emojis("🌐"),
-            )
-        ).add_item(
-            discord.ui.Button(
-                label=format_message("link_vote_label"),
-                url=format_message("link_vote_url"),
-                emoji="🎉",
-            )
-        ).add_item(
-            discord.ui.Button(
-                label=format_message("link_support_label"),
-                url=format_message("link_support_url"),
-                emoji="♥️",
-            )
-        )
-
-
-class InfoView(discord.ui.DesignerView):
-    def __init__(self, app: "EggsplodeApp"):
-        super().__init__(timeout=None)
-        self.app = app
-        self.container = discord.ui.Container()
-        self.add_item(self.container)
-        self.action_row = InfoLinkRow()
-        self.add_item(self.action_row)
-
-    async def create_container(self):
-        self.container.add_section(
-            discord.ui.TextDisplay(
-                format_message("version_eggsplode", app_info["version"])
-            ),
-            discord.ui.TextDisplay(
-                format_message("version_pycord", discord.__version__)
-            ),
-            accessory=discord.ui.Button(
-                label=format_message("changelog_button"),
-                url=format_message("link_changelog_url"),
-                emoji="📜",
-            ),
-        )
-        self.container.add_separator()
-        self.container.add_text(
-            format_message("status_latency", self.app.latency * 1000)
-        )
-        uptime = get_uptime()
-        self.container.add_text(
-            format_message(
-                "status_uptime",
-                uptime.days,
-                uptime.seconds // 3600,
-                (uptime.seconds // 60) % 60,
-                uptime.seconds % 60,
-            )
-        )
-        self.container.add_text(
-            format_message("status_memory", psutil.virtual_memory().percent)
-        )
-        self.container.add_separator()
-        application_info = await self.app.application_info()
-        self.container.add_section(
-            discord.ui.TextDisplay(
-                format_message(
-                    "status_installs",
-                    users=await database.get_len_users(),
-                    servers=application_info.approximate_guild_count,
-                )
-            ),
-            accessory=discord.ui.Button(
-                label=format_message("install_button"),
-                url=format_message("link_install_url"),
-                emoji="➕",
-            ),
-        )
-        if self.app.admin_maintenance:
-            self.container.add_text(format_message("maintenance"))
-
-
-def get_uptime() -> datetime.timedelta:
-    return datetime.timedelta(seconds=time.time() - psutil.boot_time())
