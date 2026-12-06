@@ -59,44 +59,27 @@ class StartGameView(BaseView):
         self.recipes = default_recipes
         self.player_emojis: dict[int, str] = {}
 
-        self.header = discord.ui.Section()
         self.title = discord.ui.TextDisplay(format_message("start"))
-        self.header.add_item(self.title)
+        self.players_display = discord.ui.TextDisplay(self.game.player_list)
+
         self.start_game_button = discord.ui.Button(
             label=format_message("start_button"),
             style=discord.ButtonStyle.green,
             emoji="🚀",
         )
         self.start_game_button.callback = self.start_game
-        self.header.accessory = self.start_game_button
-        self.add_item(self.header)
-
-        self.players_container = discord.ui.Container()
         self.join_game_button = discord.ui.Button(
             label=format_message("join_button"),
             style=discord.ButtonStyle.blurple,
             emoji="👋",
         )
         self.join_game_button.callback = self.join_game
-        self.players_container.add_section(
-            discord.ui.TextDisplay(format_message("players")),
-            accessory=self.join_game_button,
-        )
-        self.players_display = discord.ui.TextDisplay(self.game.player_list)
-        self.players_container.add_item(self.players_display)
-        self.add_item(self.players_container)
-
         self.help_button = discord.ui.Button(
             label=format_message("help_button"),
             style=discord.ButtonStyle.secondary,
             emoji="❓",
         )
         self.help_button.callback = self.help
-        self.settings_container = discord.ui.Container()
-        self.settings_container.add_section(
-            discord.ui.TextDisplay(format_message("settings")),
-            accessory=self.help_button,
-        )
         self.recipe_select = discord.ui.Select(
             options=[],
             placeholder=format_message("recipe_custom_placeholder"),
@@ -110,26 +93,33 @@ class StartGameView(BaseView):
             emoji="✏️",
         )
         self.edit_recipe_button.callback = self.edit_recipe
-        self.settings_container.add_section(
-            discord.ui.TextDisplay(format_message("recipe")),
-            discord.ui.TextDisplay(format_message("recipe_description")),
-            accessory=self.edit_recipe_button,
-        )
-        self.recipe_action_row = discord.ui.ActionRow(self.recipe_select)
-        self.settings_container.add_item(self.recipe_action_row)
-        self.settings_container.add_separator()
         self.advanced_settings_button = discord.ui.Button(
-            label=format_message("view_button"),
-            style=discord.ButtonStyle.secondary,
-            emoji="⚙️",
+            style=discord.ButtonStyle.secondary, emoji="⚙️"
         )
         self.advanced_settings_button.callback = self.advanced_settings
-        self.settings_container.add_section(
-            discord.ui.TextDisplay(format_message("advanced_settings")),
-            discord.ui.TextDisplay(format_message("advanced_settings_description")),
-            accessory=self.advanced_settings_button,
+
+        self.header = discord.ui.Section(self.title, accessory=self.help_button)
+        self.main_container = discord.ui.Container(
+            discord.ui.Section(
+                discord.ui.TextDisplay(format_message("players")),
+                self.players_display,
+                accessory=self.join_game_button,
+            ),
+            discord.ui.Separator(),
+            discord.ui.Section(
+                discord.ui.TextDisplay(format_message("recipe")),
+                discord.ui.TextDisplay(format_message("recipe_description")),
+                accessory=self.edit_recipe_button,
+            ),
+            discord.ui.ActionRow(self.recipe_select),
         )
-        self.add_item(self.settings_container)
+        self.bottom_row = discord.ui.ActionRow(
+            self.start_game_button, self.advanced_settings_button
+        )
+
+        self.add_item(self.header)
+        self.add_item(self.main_container)
+        self.add_item(self.bottom_row)
 
     async def on_timeout(self):
         if not self.is_ignoring_interactions:
@@ -170,10 +160,13 @@ class StartGameView(BaseView):
     def terminate_view(self):
         if not self.is_ignoring_interactions:
             self.ignore_interactions()
-            self.remove_item(self.players_container)
-            self.remove_item(self.settings_container)
-            self.remove_item(self.join_game_button)
-            self.header.accessory = discord.ui.Button(emoji="🚫", disabled=True)
+            self.remove_item(self.main_container)
+            self.remove_item(self.bottom_row)
+            self.header.accessory = discord.ui.Button(
+                label=format_message("link_online_help_label"),
+                url=format_message("link_online_help_url"),
+                emoji="❓",
+            )
 
     async def start_game(self, interaction: discord.Interaction):
         if not await check_permissions(self.game, interaction):
