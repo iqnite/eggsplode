@@ -59,9 +59,7 @@ class StartGameView(BaseView):
         self.recipes = default_recipes
         self.player_emojis: dict[int, str] = {}
 
-        self.title = discord.ui.TextDisplay(format_message("start"))
         self.players_display = discord.ui.TextDisplay(self.game.player_list)
-
         self.start_game_button = discord.ui.Button(
             label=format_message("start_button"),
             style=discord.ButtonStyle.green,
@@ -98,7 +96,6 @@ class StartGameView(BaseView):
         )
         self.advanced_settings_button.callback = self.advanced_settings
 
-        self.header = discord.ui.Section(self.title, accessory=self.help_button)
         self.main_container = discord.ui.Container(
             discord.ui.Section(
                 discord.ui.TextDisplay(format_message("players")),
@@ -114,10 +111,9 @@ class StartGameView(BaseView):
             discord.ui.ActionRow(self.recipe_select),
         )
         self.bottom_row = discord.ui.ActionRow(
-            self.start_game_button, self.advanced_settings_button
+            self.start_game_button, self.help_button, self.advanced_settings_button
         )
 
-        self.add_item(self.header)
         self.add_item(self.main_container)
         self.add_item(self.bottom_row)
 
@@ -125,7 +121,7 @@ class StartGameView(BaseView):
         if not self.is_ignoring_interactions:
             self.ignore_interactions()
             await self.game.events.game_end()
-            self.title.content = format_message("game_timeout")
+            self.add_item(discord.ui.TextDisplay(format_message("game_timeout")))
             await super().on_timeout()
 
     async def join_game(self, interaction: discord.Interaction):
@@ -148,7 +144,7 @@ class StartGameView(BaseView):
         self.game.config["players"].remove(user_id)
         await self.load_player_list()
         if not self.game.config["players"]:
-            self.title.content = format_message("game_cancelled")
+            self.add_item(discord.ui.TextDisplay(format_message("game_cancelled")))
             await self.game.events.game_end()
             need_to_reload = False
         if need_to_reload:
@@ -162,11 +158,6 @@ class StartGameView(BaseView):
             self.ignore_interactions()
             self.remove_item(self.main_container)
             self.remove_item(self.bottom_row)
-            self.header.accessory = discord.ui.Button(
-                label=format_message("link_online_help_label"),
-                url=format_message("link_online_help_url"),
-                emoji="❓",
-            )
 
     async def start_game(self, interaction: discord.Interaction):
         if not await check_permissions(self.game, interaction):
