@@ -221,7 +221,7 @@ class StartGameView(BaseView):
             if recipe_id in self.user_recipes:
                 continue
             self.user_recipes[recipe_id] = default_recipes["classic"] | {
-                "name": f"Custom Recipe {i+1}",
+                "name": "Custom Recipe",
                 "description": format_message("custom_recipe_description"),
                 "emoji": "✏️",
             }
@@ -232,7 +232,7 @@ class StartGameView(BaseView):
         return [
             discord.SelectOption(
                 value=id,
-                label=(recipe.get("name") or f"Custom Recipe {i+1}")[:90],
+                label=(recipe.get("name") or "Custom Recipe")[:90],
                 description=(
                     recipe.get("description")
                     or format_message("custom_recipe_description")
