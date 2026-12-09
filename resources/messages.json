@@ -292,6 +292,8 @@
     "recipe_json_error": "❌ **An error occurred while loading the recipe:**\n{}\nPlease check the syntax and try again.\n```{}```",
     "recipe_json_label": "Recipe Code (JSON)",
     "recipe_json_placeholder": "{\n    \"cards\": {\n        \"card_id\": amount,\n        \"another_card_id\": amount\n    }\n}",
+    "recipe_slot_select_placeholder": "Don't save",
+    "recipe_slot_select_label": "Save to...",
     "recipe_update_success": "✅ Recipe updated successfully",
     "reversed": ":arrows_counterclockwise: <@{}> skipped their turn without drawing and reversed the order of play!",
     "select_card_placeholder": "Select a card",

@@ -57,6 +57,7 @@ class StartGameView(BaseView):
         self.game.config["recipe_id"] = "classic"
         self.game.config["recipe"] = default_recipes["classic"]
         self.recipes = default_recipes
+        self.user_recipes: dict[str, dict] = {}
         self.player_emojis: dict[int, str] = {}
 
         self.players_display = discord.ui.TextDisplay(self.game.player_list)
@@ -212,17 +213,19 @@ class StartGameView(BaseView):
         )
 
     async def load_recipes(self):
-        user_recipes = await database.get_user_recipes(self.game.config["players"][0])
+        self.user_recipes = await database.get_user_recipes(
+            self.game.config["players"][0]
+        )
         for i in range(4):
             recipe_id = f"custom_{self.game.config['players'][0]}_{i}"
-            if recipe_id in user_recipes:
+            if recipe_id in self.user_recipes:
                 continue
-            user_recipes[recipe_id] = default_recipes["classic"] | {
+            self.user_recipes[recipe_id] = default_recipes["classic"] | {
                 "name": f"Custom Recipe {i+1}",
                 "description": format_message("custom_recipe_description"),
                 "emoji": "✏️",
             }
-        self.recipes = default_recipes | user_recipes
+        self.recipes = default_recipes | self.user_recipes
         self.recipe_select.options = self.get_recipe_options(self.recipes)
 
     def get_recipe_options(self, recipes: dict) -> list[discord.SelectOption]:
@@ -271,6 +274,23 @@ class EditRecipeModal(discord.ui.DesignerModal):
         self.game = parent_view.game
         self.recipe_help = discord.ui.TextDisplay(format_message("recipe_help"))
         self.add_item(self.recipe_help)
+        options = self.parent_view.get_recipe_options(self.parent_view.user_recipes)
+        for option in options:
+            if option.value == self.game.config["recipe_id"]:
+                option.default = True
+                break
+        self.recipe_slot_select = discord.ui.Select(
+            options=options,
+            placeholder=format_message("recipe_slot_select_placeholder"),
+            min_values=0,
+            max_values=1,
+            required=False,
+        )
+        self.add_item(
+            discord.ui.Label(
+                format_message("recipe_slot_select_label"), self.recipe_slot_select
+            )
+        )
         self.recipe_input = discord.ui.InputText(
             style=discord.InputTextStyle.long,
             value=json.dumps(self.game.config["recipe"], indent=2),
@@ -323,13 +343,14 @@ class EditRecipeModal(discord.ui.DesignerModal):
             )
             return
         self.game.config["recipe"] = json.loads(recipe_json)
-        recipe_id = self.game.config["recipe_id"]
+        recipe_id = (
+            self.recipe_slot_select.values[0] if self.recipe_slot_select.values else ""
+        )
+        self.game.config["recipe_id"] = recipe_id
         if recipe_id and recipe_id not in default_recipes:
             await database.set_user_recipe(
                 interaction.user.id, recipe_id, self.game.config["recipe"]
             )
-        else:
-            self.game.config["recipe_id"] = ""
         await self.parent_view.load_data()
         await interaction.followup.edit_message(
             self.parent_message.id, view=self.parent_view
