@@ -41,7 +41,7 @@ class InfoLinkRow(discord.ui.ActionRow):
             discord.ui.Button(
                 label=format_message("link_vote_label"),
                 url=format_message("link_vote_url"),
-                emoji="🎉",
+                emoji="⬆️",
             )
         ).add_item(
             discord.ui.Button(
@@ -76,7 +76,7 @@ class InfoView(discord.ui.DesignerView):
             accessory=discord.ui.Button(
                 label=format_message("changelog_button"),
                 url=format_message("link_changelog_url"),
-                emoji="📜",
+                emoji="🎉",
             ),
         )
         self.container.add_separator()
